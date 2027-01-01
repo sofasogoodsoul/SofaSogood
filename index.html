@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.22">
+<meta name="version" content="V1.23">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -320,6 +320,7 @@ input[type="file"]{display:none;}
 .suit-name{font-size:11px;color:var(--text-muted);font-weight:500;}
 .suit-btn.active .suit-name{color:var(--gold);}
 .suit-btns.five{gap:8px;}
+.suit-icon.suit-roman{font-family:'Times New Roman',Georgia,serif;font-size:22px;color:var(--ec,#2C2218);line-height:1;}
 .suit-btn.elem{background:var(--eb);border-color:color-mix(in srgb,var(--ec) 22%,transparent);}
 .suit-btn.elem .suit-name{color:var(--ec);}
 .suit-btn.elem.active{background:var(--eb);border-color:var(--ec);box-shadow:0 0 0 2px color-mix(in srgb,var(--ec) 30%,transparent);}
@@ -623,10 +624,14 @@ function guideElemButtons(id, gg) {
   </div>`;
 }
 // 真相的牌組：四個元素＋「其他」（拍照）
+// V1.23：真相的牌組用羅馬數字 Ⅰ～Ⅳ 代表（權杖、聖杯、寶劍、錢幣）
+const MINOR_ROMAN = ['Ⅰ','Ⅱ','Ⅲ','Ⅳ'];
+// 權杖紅、聖杯藍、寶劍紫、錢幣綠（跟指引元素同一組顏色）
+const MINOR_COLOR = [['#b03010','#fff0eb'],['#1a50a0','#edf2fb'],['#6020a0','#f0e8ff'],['#1a6a20','#edf7ed']];
 function minorElemButtons(id, tg) {
   return `<div class="suit-btns five">
-    ${TAROT_MINOR_GROUPS.map(g=>`<button class="suit-btn ${tg===g.name?'active':''}" onclick="pickMinorGroup(${id},'${tg===g.name?'':g.name}')">
-      <span class="suit-icon">${g.icon}</span><span class="suit-name">${g.suit}</span>
+    ${TAROT_MINOR_GROUPS.map((g,gi)=>`<button class="suit-btn elem ${tg===g.name?'active':''}" style="--ec:${MINOR_COLOR[gi][0]};--eb:${MINOR_COLOR[gi][1]};" onclick="pickMinorGroup(${id},'${tg===g.name?'':g.name}')">
+      <span class="suit-icon suit-roman">${MINOR_ROMAN[gi]}</span><span class="suit-name">${g.suit}</span>
     </button>`).join('')}
     <button class="suit-btn ${tg===GUIDE_OTHER?'active':''}" onclick="selectMinorOther(${id},${tg===GUIDE_OTHER?'false':'true'})">
       <span class="suit-icon">📷</span><span class="suit-name">其他</span>
@@ -1554,7 +1559,7 @@ function renderRoll(r, idx, phaseRounds) {
     if (type === 'tarot-minor') {
       return `<select onchange="updateRoll(${r.id},'${idPrefix}',this.value)">
         <option value="">— 選擇 —</option>
-        ${TAROT_MINOR_GROUPS.map(g=>`<optgroup label="${g.icon} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${selectedVal===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}
+        ${TAROT_MINOR_GROUPS.map((g,gi)=>`<optgroup label="${MINOR_ROMAN[gi]} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${selectedVal===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}
       </select>`;
     }
     const opts = CARD_OPTIONS[type] || [];
@@ -2449,7 +2454,7 @@ function renderExtra(r, ex, ei) {
   const allCardSel = (field) => `<select onchange="updateExtra(${r.id},${ex.id},'${field}',this.value)">
     <option value="">— 選擇 —</option>
     <optgroup label="探索">${CARD_OPTIONS['tarot'].map(o=>`<option value="${o}" ${ex[field]===o?'selected':''}>${o}</option>`).join('')}</optgroup>
-    <optgroup label="真相">${TAROT_MINOR_GROUPS.map(g=>`<optgroup label="${g.icon} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${ex[field]===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}</optgroup>
+    <optgroup label="真相">${TAROT_MINOR_GROUPS.map((g,gi)=>`<optgroup label="${MINOR_ROMAN[gi]} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${ex[field]===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}</optgroup>
     <optgroup label="議題">${CARD_OPTIONS['issue'].map(o=>`<option value="${o}" ${ex[field]===o?'selected':''}>${o}</option>`).join('')}</optgroup>
     <optgroup label="指引">${GUIDE_GROUPS.map(g=>`<optgroup label="${g.icon}">${g.cards.map(c=>`<option value="${c}" ${ex[field]===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}</optgroup>
   </select>`;
@@ -2474,7 +2479,7 @@ function renderExtra(r, ex, ei) {
       if (dt === 'tarot-minor') {
         return `<div class="field-group"><div class="field-label">牌卡名稱</div><select onchange="updateExtra(${r.id},${ex.id},'cardName',this.value)">
           <option value="">— 選擇 —</option>
-          ${TAROT_MINOR_GROUPS.map(g=>`<optgroup label="${g.icon} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${ex.cardName===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}
+          ${TAROT_MINOR_GROUPS.map((g,gi)=>`<optgroup label="${MINOR_ROMAN[gi]} ${g.suit}">${g.cards.map(c=>`<option value="${c}" ${ex.cardName===c?'selected':''}>${c}</option>`).join('')}</optgroup>`).join('')}
         </select></div>`;
       }
       const opts = CARD_OPTIONS[dt] || [];
@@ -3379,7 +3384,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.22（2027-01-01）';
+var APP_BUILD = 'V1.23（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
