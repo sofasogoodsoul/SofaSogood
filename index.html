@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.16">
+<meta name="version" content="V1.17">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -188,6 +188,7 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 .ct-icon-btn{background:none;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent;}
 .ct-icon-circle{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}
 .ct-icon-img{width:56px;height:56px;display:block;}
+.ct-icon-img.first-ring{box-sizing:border-box;border-radius:50%;border:2px solid #1E1A16;display:flex;align-items:center;justify-content:center;font-family:var(--font,serif);font-size:24px;color:#1E1A16;}
 .ct-icon-img.golden-dot{width:56px;height:56px;border-radius:50%;background:#C9A23F;}
 .ct-icon-btn.active .ct-icon-circle{background:#EFE9DF;box-shadow:0 0 0 3px var(--surface,#FEFCF0),0 0 0 5px #1E1A16;}
 .ct-icon-label{font-size:11px;line-height:1.35;color:var(--text-muted);text-align:center;}
@@ -489,6 +490,7 @@ const TOKEN_BG = {
 const CELL_ICON = { tarot:'icons/cell-tarot.png', 'tarot-minor':'icons/cell-tarot-minor.png', guide:'icons/cell-guide.png', issue:'icons/cell-issue.png', destiny:'icons/cell-destiny.png', noble:'icons/cell-noble.png', release:'icons/cell-release.png' };
 function cellIconHTML(key, cls) {
   if (key === 'golden') return `<span class="${cls} golden-dot"></span>`;
+  if (key === 'first') return `<span class="${cls} first-ring">1</span>`;
   return CELL_ICON[key] ? `<img class="${cls}" src="${CELL_ICON[key]}" alt="">` : '';
 }
 const TOKEN_ROUND = 'writing-mode:horizontal-tb;letter-spacing:.05em;';
@@ -1751,16 +1753,15 @@ function renderRoll(r, idx, phaseRounds) {
     </div>
     <div class="roll-body" ${isCollapsed?'style="display:none"':''}>
       <div class="field-group">
-        <div class="field-label">${r.isExtra ? '觸發了什麼事件' : '停在哪個格子'}</div>
+        <div class="field-label">${r.isExtra ? '觸發了什麼事件' : '骰到哪裡'}</div>
         <div class="ct-icon-grid">
-          ${(r.isExtra ? EXTRA_EVENT_KEYS.map(k => CELL_TYPES.find(c => c.key === k)).filter(Boolean) : CELL_TYPES.filter(c => c.key !== 'first')).map(c => {
+          ${(r.isExtra ? EXTRA_EVENT_KEYS.map(k => CELL_TYPES.find(c => c.key === k)).filter(Boolean) : CELL_TYPES.filter(c => c.key !== 'release' || r.cellType === 'release')).map(c => {
             const label = r.isExtra ? EXTRA_ICON_LABEL[c.key] : (CELL_ICON_LABEL[c.key] || c.label);
             return `<button type="button" class="ct-icon-btn ${r.cellType === c.key ? 'active' : ''}" onclick="selectCellType(${r.id},'${c.key}')">
               <span class="ct-icon-circle">${cellIconHTML(c.key,'ct-icon-img')}</span>
               <span class="ct-icon-label">${label}</span></button>`;
           }).join('')}
         </div>
-        ${r.isExtra ? '' : `<div class="ct-btns" style="margin-top:10px;"><button class="ct-btn ${r.cellType==='first'?'active first':''}" onclick="selectCellType(${r.id},'first')">第一格</button></div>`}
       </div>
       ${cardField}
       ${(()=>{
@@ -3204,7 +3205,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.16（2027-01-01）';
+var APP_BUILD = 'V1.17（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
