@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.18">
+<meta name="version" content="V1.19">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -124,12 +124,12 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15
 .round-log{display:flex;flex-direction:column;gap:10px;}
 .roll-entry{background:linear-gradient(160deg,#FDFCF9 0%,#FAF7F0 100%);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 2px 6px rgba(124,98,72,0.07);}
 .roll-header{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
-.roll-meta{display:flex;align-items:center;gap:8px;}
-.roll-num{font-size:12px;color:var(--text-muted);font-weight:500;}
+.roll-meta{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;}
+.roll-num{font-size:12px;color:var(--text-muted);font-weight:500;white-space:nowrap;flex-shrink:0;}
 .move-btn{width:26px;height:26px;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--text-muted);font-size:13px;line-height:1;cursor:pointer;padding:0;}
 .move-btn:disabled{opacity:.3;cursor:default;}
 .roll-dice{font-size:13px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px;color:var(--text);}
-.cell-badge{font-size:12px;padding:3px 10px;border-radius:20px;}
+.cell-badge{white-space:nowrap;flex-shrink:0;font-size:12px;padding:3px 10px;border-radius:20px;}
 .cell-badge.tarot{background:var(--tarot-bg);color:var(--tarot-c);}
 .cell-badge.issue{background:var(--issue-bg);color:var(--issue-c);}
 .cell-badge.guide{background:var(--guide-bg);color:var(--guide-c);}
@@ -184,6 +184,10 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 
 /* FAB */
 .fab-unused{display:none;}
+.roll-card-name{font-size:12px;color:var(--text-dim);display:inline-block;max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}
+.add-round-row{display:flex;justify-content:center;padding:6px 0 4px;}
+.add-round-btn{width:52px;height:52px;border-radius:50%;border:none;background:linear-gradient(135deg,#A07850,#7C5C38);color:#fff;font-size:28px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(154,112,64,.4);-webkit-tap-highlight-color:transparent;}
+.add-round-btn:active{transform:scale(.93);}
 .ct-icon-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 4px;}
 .ct-icon-btn{background:none;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent;}
 .ct-icon-circle{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}
@@ -202,7 +206,7 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 .fab-btn .fab-label{font-size:9px;letter-spacing:.02em;line-height:1.1;white-space:nowrap;transform:scale(.92);}
 
 /* TAB BAR */
-.hand-bar{position:fixed;bottom:var(--tab-h);left:0;right:0;height:var(--hand-h);background:linear-gradient(180deg,#F7F2EA,#FDFCF9);border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 74px 0 12px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;z-index:99;scrollbar-width:none;}
+.hand-bar{position:fixed;bottom:var(--tab-h);left:0;right:0;height:var(--hand-h);background:linear-gradient(180deg,#F7F2EA,#FDFCF9);border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 12px 0 12px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;z-index:99;scrollbar-width:none;}
 .hand-bar::-webkit-scrollbar{display:none;}
 .hand-bar-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);flex-shrink:0;margin-right:2px;}
 .hand-card-mini{flex-shrink:0;width:32px;height:50px;border-radius:3px;box-shadow:0 2px 5px rgba(124,98,72,0.2);overflow:hidden;position:relative;cursor:pointer;transition:transform .15s;}
@@ -648,6 +652,12 @@ function selectGuideOther(id, on) {
   if (!on && r.cardName && !CARD_IMAGES[r.cardName]) r.cardName = '';
   updateDots(); updateHandBar(); renderPhaseContent(); autoSave();
 }
+// V1.19：「其他」牌另外記牌卡類型
+function setGuideOtherType(id, val) {
+  const r = findRollById(id); if (!r) return;
+  r.customType = (val || '').trim();
+  autoSave();
+}
 // V1.4：打字時就存牌名並更新手牌（不重畫畫面，避免按拍照時按鈕被換掉）；離開欄位再重畫
 function setGuideOtherName(id, val, live) {
   const r = findRollById(id); if (!r) return;
@@ -673,8 +683,10 @@ function guideOtherFields(id) {
     ? `<img class="other-photo-thumb" src="${r.customPhoto}" alt="牌卡照片">`
     : '';
   return `<div class="other-photo-note">「其他」的牌僅作紀錄，不計入過關條件</div>
+    <div class="field-group"><div class="field-label">牌卡類型（選填）</div>
+      <input type="text" value="${(r.customType || '').replace(/"/g,'&quot;')}" placeholder="請輸入牌卡類型" oninput="setGuideOtherType(${id},this.value)"></div>
     <div class="field-group"><div class="field-label">牌卡名稱（選填）</div>
-      <input type="text" value="${name}" placeholder="請輸入牌卡名稱" oninput="setGuideOtherName(${id},this.value,true)" onchange="setGuideOtherName(${id},this.value)"></div>
+      <input type="text" value="${name}" placeholder="請輸入牌卡名稱（簡短即可）" oninput="setGuideOtherName(${id},this.value,true)" onchange="setGuideOtherName(${id},this.value)"></div>
     <div class="field-group"><div class="field-label">牌卡照片</div>
       <div class="other-photo-row">${photo}
         <label class="other-photo-btn">📷 ${r.customPhoto ? '重新拍攝' : '拍照'}
@@ -929,6 +941,9 @@ function updatePlayerSetup(id, field, val) {
 }
 
 function showFab() {
+  // V1.19：不再使用右下角浮動按鈕，改在紀錄最下方放＋
+  const old = document.getElementById('mainFab'); if (old) old.remove();
+  return;
   if (document.getElementById('mainFab')) return;
   // V1.16：右下角直接放兩個按鈕：自己的回合 🎲、附加事件 ✨
   const wrap = document.createElement('div');
@@ -1308,6 +1323,8 @@ function renderPhaseContent() {
     const stepRolls = rolls.filter(r => !r.fromCarry);
     html += `<div class="round-log">${stepRolls.map((r, idx) => renderRoll(r, idx+1, stepRolls)).join('')}</div>`;
   }
+  // V1.19：新增一輪的＋按鈕放在紀錄最下方（取代右下角的兩個浮動按鈕）
+  html += `<div class="add-round-row"><button type="button" class="add-round-btn" onclick="addRoll()" aria-label="新增一輪">＋</button></div>`;
 
   document.getElementById('mainContent').innerHTML = html;
   updateDots();
@@ -1742,7 +1759,7 @@ function renderRoll(r, idx, phaseRounds) {
         <span class="roll-num">${r.isExtra ? '✦ 附加' : '第 '+roundNo+' 輪'}</span>
         <span class="cell-badge ${badgeCls}">${badgeLabel}</span>
         ${isExtraNoble(r) && r.nobleCardType === 'release' ? `<span class="cell-badge release">放下</span>` : ''}
-        ${r.cardName ? `<span style="font-size:12px;color:var(--text-dim)">${r.cardName}${r.orientation?' '+r.orientation:''}</span>` : ''}
+        ${r.cardName ? `<span class="roll-card-name">${r.cardName}${r.orientation?' '+r.orientation:''}</span>` : ''}
         ${isReleaseAction(r) && r.releasedCard ? `<span style="font-size:12px;color:var(--text-dim)">放下：${r.releasedCard}</span>` : ''}
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
@@ -3228,7 +3245,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.18（2027-01-01）';
+var APP_BUILD = 'V1.19（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
