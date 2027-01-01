@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.20">
+<meta name="version" content="V1.21">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -184,6 +184,11 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 
 /* FAB */
 .fab-unused{display:none;}
+.type-row{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:5px;}
+.type-chip,.type-row .carry-type{border-radius:12px;padding:4px 2px;min-height:32px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;text-align:center;}
+.type-chip{border-width:1.5px;border-style:solid;}
+.tc-main{font-size:12px;}
+.tc-sub{font-size:9px;opacity:.85;}
 .roll-card-name{font-size:12px;color:var(--text-dim);display:inline-block;max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}
 .add-round-row{display:flex;justify-content:center;padding:6px 0 4px;}
 .add-round-btn{width:52px;height:52px;border-radius:50%;border:none;background:linear-gradient(135deg,#A07850,#7C5C38);color:#fff;font-size:28px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(154,112,64,.4);-webkit-tap-highlight-color:transparent;}
@@ -1272,8 +1277,8 @@ function renderPhaseContent() {
         <div class="carry-title">⭐ 上一關帶來的貴人卡${carryIn>1?' #'+(ci+1):''}
           <span class="carry-state">${cr && cr.cardName ? '已換成：'+cr.cardName+(cr.orientation?' '+cr.orientation:'') : '可換成一張訊息卡'}</span></div>
         <div class="field-group"><div class="field-label">要換成的牌種</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${CARRY_BTNS.map(t=>`<button class="carry-type ${ct===t.key?'active':''}" onclick="useCarryNoble(${ci},'${t.key}')">${t.label}</button>`).join('')}
+          <div class="type-row" style="--n:4">
+            ${CARRY_BTNS.map(t=>`<button class="carry-type ${ct===t.key?'active':''}" onclick="useCarryNoble(${ci},'${t.key}')">${typeLabelHTML(t.label)}</button>`).join('')}
           </div></div>
         ${sel}
         ${cr ? `<div class="carry-actions">
@@ -1561,8 +1566,8 @@ function renderRoll(r, idx, phaseRounds) {
       const typeRow = (field, extra=[]) => {
         const all = [...extra, ...INFO_BTNS];
         const cur = r[field] || '';
-        return `<div style="display:flex;flex-wrap:wrap;gap:6px;">
-          ${all.map(t=>`<button onclick="updateRoll(${r.id},'${field}','${cur===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${cur===t.key?t.c:'var(--border)'};background:${cur===t.key?t.bg:'transparent'};color:${cur===t.key?t.c:'var(--text-muted)'};font-size:12px;cursor:pointer;">${t.label}</button>`).join('')}
+        return `<div class="type-row" style="--n:${all.length>4?3:all.length}">
+          ${all.map(t=>`<button onclick="updateRoll(${r.id},'${field}','${cur===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" class="type-chip" style="border:1.5px solid ${cur===t.key?t.c:'var(--border)'};background:${cur===t.key?t.bg:'transparent'};color:${cur===t.key?t.c:'var(--text-muted)'};">${typeLabelHTML(t.label)}</button>`).join('')}
         </div>`;
       };
 
@@ -1585,8 +1590,8 @@ function renderRoll(r, idx, phaseRounds) {
             {key:'issue',label:'議題',bg:'var(--issue-bg)',c:'var(--issue-c)'},
           ];
           const dtRow = `<div class="field-group"><div class="field-label">抽到的牌種</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${INFO_BTNS2.map(t=>`<button onclick="updateRoll(${r.id},'destinyCardType','${dt===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${dt===t.key?t.c:'var(--border)'};background:${dt===t.key?t.bg:'transparent'};color:${dt===t.key?t.c:'var(--text-muted)'};font-size:12px;cursor:pointer;">${t.label}</button>`).join('')}
+            <div class="type-row" style="--n:4">
+              ${INFO_BTNS2.map(t=>`<button onclick="updateRoll(${r.id},'destinyCardType','${dt===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" class="type-chip" style="border:1.5px solid ${dt===t.key?t.c:'var(--border)'};background:${dt===t.key?t.bg:'transparent'};color:${dt===t.key?t.c:'var(--text-muted)'};">${typeLabelHTML(t.label)}</button>`).join('')}
             </div></div>`;
           const dtCardSel = ['issue','tarot','tarot-minor','guide'].includes(dt)
             ? renderInfoCardSel(r.id, dt, r.cardName, r.orientation, dt==='tarot-minor'?r.tarotGroup:r.guideGroup)
@@ -1692,8 +1697,8 @@ function renderRoll(r, idx, phaseRounds) {
       return `<div class="rule-note golden"><div class="rule-note-title">✨ 黃金格</div>
         <div class="rule-note-body">經過或停在此格，可任意抽取一張牌卡</div></div>
         <div class="field-group"><div class="field-label">抽到的牌種</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${INFO_BTNS.map(t=>`<button onclick="updateRoll(${r.id},'goldenCardType','${gt===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${gt===t.key?t.c:'var(--border)'};background:${gt===t.key?t.bg:'transparent'};color:${gt===t.key?t.c:'var(--text-muted)'};font-size:12px;cursor:pointer;">${t.label}</button>`).join('')}
+          <div class="type-row" style="--n:4">
+            ${INFO_BTNS.map(t=>`<button onclick="updateRoll(${r.id},'goldenCardType','${gt===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" class="type-chip" style="border:1.5px solid ${gt===t.key?t.c:'var(--border)'};background:${gt===t.key?t.bg:'transparent'};color:${gt===t.key?t.c:'var(--text-muted)'};">${typeLabelHTML(t.label)}</button>`).join('')}
           </div>
         </div>${cardSel}`;
     }
@@ -2218,6 +2223,11 @@ function updateRoll(id, field, val) {
 }
 
 // V1.18：「骰到哪裡」裡的「附加事件」：這一輪改成附加事件，下面再選觸發了什麼事件
+// V1.21：牌種按鈕一排四個，括號裡的字放第二行
+function typeLabelHTML(label) {
+  const m = /^(.+?)（(.+)）$/.exec(label || '');
+  return m ? `<span class="tc-main">${m[1]}</span><span class="tc-sub">${m[2]}</span>` : `<span class="tc-main">${label}</span>`;
+}
 function pickRollCell(id, key) {
   const r = findRollById(id); if (!r) return;
   if (key === '__extra') {
@@ -3245,7 +3255,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.20（2027-01-01）';
+var APP_BUILD = 'V1.21（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
