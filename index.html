@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.15">
+<meta name="version" content="V1.16">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -184,6 +184,20 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 
 /* FAB */
 .fab-unused{display:none;}
+.ct-icon-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 4px;}
+.ct-icon-btn{background:none;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent;}
+.ct-icon-circle{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}
+.ct-icon-img{width:56px;height:56px;display:block;}
+.ct-icon-img.golden-dot{width:56px;height:56px;border-radius:50%;background:#C9A23F;}
+.ct-icon-btn.active .ct-icon-circle{background:#EFE9DF;box-shadow:0 0 0 3px var(--surface,#FEFCF0),0 0 0 5px #1E1A16;}
+.ct-icon-label{font-size:11px;line-height:1.35;color:var(--text-muted);text-align:center;}
+.ct-icon-btn.active .ct-icon-label{color:#1E1A16;font-weight:700;}
+.ct-icon-btn:active .ct-icon-circle{transform:scale(.94);}
+.hand-token-icon{flex-shrink:0;width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;}
+.hand-token-icon img{width:37px;height:37px;display:block;}
+.fab-btn{width:54px;height:54px;border-radius:50%;border:none;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 14px rgba(154,112,64,.45);padding:0;-webkit-tap-highlight-color:transparent;}
+.fab-btn .fab-icon{font-size:19px;line-height:1;}
+.fab-btn .fab-label{font-size:9px;letter-spacing:.02em;line-height:1.1;white-space:nowrap;transform:scale(.92);}
 
 /* TAB BAR */
 .hand-bar{position:fixed;bottom:var(--tab-h);left:0;right:0;height:var(--hand-h);background:linear-gradient(180deg,#F7F2EA,#FDFCF9);border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 74px 0 12px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;z-index:99;scrollbar-width:none;}
@@ -289,6 +303,10 @@ input[type="file"]{display:none;}
 .suit-name{font-size:11px;color:var(--text-muted);font-weight:500;}
 .suit-btn.active .suit-name{color:var(--gold);}
 .suit-btns.five{gap:8px;}
+.suit-btn.elem{background:var(--eb);border-color:color-mix(in srgb,var(--ec) 22%,transparent);}
+.suit-btn.elem .suit-name{color:var(--ec);}
+.suit-btn.elem.active{background:var(--eb);border-color:var(--ec);box-shadow:0 0 0 2px color-mix(in srgb,var(--ec) 30%,transparent);}
+.suit-btn.elem.active .suit-name{color:var(--ec);font-weight:700;}
 .suit-btns.five .suit-btn{width:56px;height:56px;}
 .suit-btns.five .suit-icon{font-size:19px;}
 .other-photo-row{display:flex;align-items:center;gap:12px;}
@@ -467,6 +485,12 @@ const TOKEN_BG = {
   used:    'linear-gradient(160deg,#C4BEB6 0%,#A39D95 55%,#86807A 100%)',
 };
 // 圓形貴人／放下：文字改橫排
+// V1.16：格子圓形圖示（黑色線條），黃金格是滿版土黃色圓形
+const CELL_ICON = { tarot:'icons/cell-tarot.png', 'tarot-minor':'icons/cell-tarot-minor.png', guide:'icons/cell-guide.png', issue:'icons/cell-issue.png', destiny:'icons/cell-destiny.png', noble:'icons/cell-noble.png', release:'icons/cell-release.png' };
+function cellIconHTML(key, cls) {
+  if (key === 'golden') return `<span class="${cls} golden-dot"></span>`;
+  return CELL_ICON[key] ? `<img class="${cls}" src="${CELL_ICON[key]}" alt="">` : '';
+}
 const TOKEN_ROUND = 'writing-mode:horizontal-tb;letter-spacing:.05em;';
 function tokenStyle(kind, used) {
   const bg = kind === 'noble' ? TOKEN_BG.noble : used ? TOKEN_BG.used : TOKEN_BG.release;
@@ -572,7 +596,7 @@ function findRollById(id) {
 }
 function guideElemButtons(id, gg) {
   return `<div class="suit-btns five">
-    ${GUIDE_GROUPS.map(g=>`<button class="suit-btn ${gg===g.name?'active':''}" onclick="pickGuideGroup(${id},'${gg===g.name?'':g.name}')">
+    ${GUIDE_GROUPS.map(g=>`<button class="suit-btn elem ${gg===g.name?'active':''}" style="--ec:${g.color};--eb:${g.colorBg};" onclick="pickGuideGroup(${id},'${gg===g.name?'':g.name}')">
       <span class="suit-icon">${g.icon}</span><span class="suit-name">${g.suit}</span>
     </button>`).join('')}
     ${gg===GUIDE_OTHER ? `<button class="suit-btn active" onclick="selectGuideOther(${id},false)">
@@ -903,30 +927,32 @@ function updatePlayerSetup(id, field, val) {
 
 function showFab() {
   if (document.getElementById('mainFab')) return;
-  const btn = document.createElement('button');
-  btn.id = 'mainFab';
-  btn.innerHTML = '＋';
-  btn.setAttribute('style', [
+  // V1.16：右下角直接放兩個按鈕：自己的回合 🎲、附加事件 ✨
+  const wrap = document.createElement('div');
+  wrap.id = 'mainFab';
+  wrap.setAttribute('style', [
     'position:fixed',
-    'bottom:calc(var(--tab-h) + (var(--hand-h) - 50px) / 2)',
-    'right:12px',
-    'width:50px',
-    'height:50px',
-    'border-radius:50%',
-    'background:linear-gradient(135deg,#A07850,#7C5C38)',
-    'color:#fff',
-    'border:none',
-    'font-size:28px',
-    'cursor:pointer',
+    'bottom:calc(var(--tab-h) + (var(--hand-h) - 54px) / 2)',
+    'right:10px',
     'z-index:9999',
     'display:flex',
+    'flex-direction:column-reverse',
     'align-items:center',
-    'justify-content:center',
-    'box-shadow:0 4px 14px rgba(154,112,64,.5)',
-    'line-height:1',
+    'gap:8px',
   ].join(';'));
-  btn.onclick = showAddMenu;
-  document.body.appendChild(btn);
+  const mk = (icon, label, bg, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fab-btn';
+    b.setAttribute('aria-label', label);
+    b.innerHTML = `<span class="fab-icon">${icon}</span><span class="fab-label">${label}</span>`;
+    b.style.background = bg;
+    b.onclick = fn;
+    return b;
+  };
+  wrap.appendChild(mk('🎲', '自己的回合', 'linear-gradient(135deg,#A07850,#7C5C38)', () => addRoll()));
+  wrap.appendChild(mk('✨', '附加事件', 'linear-gradient(135deg,#C9B27A,#9A8454)', () => addExtraRoll()));
+  document.body.appendChild(wrap);
   updateFabVisibility();
 }
 
@@ -1461,6 +1487,11 @@ function renderInfoCardSel(rollId, cardType, curVal, curOrient, curGroup) {
   return '';
 }
 
+// V1.16：附加事件問「觸發了什麼事件」
+const EXTRA_EVENT_KEYS = ['noble','destiny','release','golden'];
+const CELL_ICON_LABEL = { tarot:'探索<br>（塔羅大牌）', 'tarot-minor':'真相<br>（塔羅牌）' };
+const EXTRA_ICON_LABEL = { noble:'從貴人<br>得到牌', destiny:'命運之輪<br>得到牌', release:'放下<br>一張牌', golden:'經過黃金格<br>得到牌' };
+const EXTRA_EVENT_LABEL = { noble:'從貴人得到牌', destiny:'命運之輪得到牌', release:'放下一張牌', golden:'經過黃金格得到牌' };
 function renderRoll(r, idx, phaseRounds) {
   const ct = CELL_TYPES.find(c => c.key === r.cellType);
   const badgeCls = r.cellType ? CELL_CLASS[r.cellType] || 'none' : 'none';
@@ -1542,7 +1573,7 @@ function renderRoll(r, idx, phaseRounds) {
             : '';
           cardSel = dtRow + dtCardSel;
         }
-        return `<div class="rule-note noble"><div class="rule-note-title">⭐ 貴人（受到幫助）</div>
+        return `<div class="rule-note noble"><div class="rule-note-title">⭐ 從貴人得到牌</div>
           <div class="rule-note-body">其他玩家給你一張牌，你得到的是那張牌，不會增加貴人卡</div></div>
           <div class="field-group"><div class="field-label">幫助你的玩家</div>
             <select onchange="updateRoll(${r.id},'noblePerson',this.value)">
@@ -1565,7 +1596,7 @@ function renderRoll(r, idx, phaseRounds) {
         const dropable = hand;
         const { pending } = releaseCounts(phRolls.filter(roll => roll.id !== r.id));
         const cur = r.releasedCard && !dropable.some(roll => roll.cardName === r.releasedCard) ? r.releasedCard : '';
-        return `<div class="rule-note release"><div class="rule-note-title">🍃 放下</div>
+        return `<div class="rule-note release"><div class="rule-note-title">🍃 放下一張牌</div>
           <div class="rule-note-body">選一張手牌放下，執行一張放下卡${pending>0?`（目前待放下 ${pending} 張）`:'（目前沒有待執行的放下卡）'}</div></div>
           <div class="field-group"><div class="field-label">選擇要放下的牌</div>
             <select onchange="updateRoll(${r.id},'releasedCard',this.value)">
@@ -1584,8 +1615,8 @@ function renderRoll(r, idx, phaseRounds) {
         if (['issue','tarot','tarot-minor','guide'].includes(cardType)) {
           cardSel = renderInfoCardSel(r.id, cardType, r.cardName, r.orientation, cardType==='tarot-minor'?r.tarotGroup:r.guideGroup);
         }
-        return `<div class="rule-note destiny"><div class="rule-note-title">🎡 命運之輪</div></div>
-          <div class="field-group"><div class="field-label">抽到的牌種</div>
+        return `<div class="rule-note destiny"><div class="rule-note-title">🎡 命運之輪得到牌</div></div>
+          <div class="field-group"><div class="field-label">得到的牌種</div>
             ${typeRow('destinyCardType')}
           </div>${cardSel}`;
       }
@@ -1597,8 +1628,8 @@ function renderRoll(r, idx, phaseRounds) {
         if (['issue','tarot','tarot-minor','guide'].includes(cardType)) {
           cardSel = renderInfoCardSel(r.id, cardType, r.cardName, r.orientation, cardType==='tarot-minor'?r.tarotGroup:r.guideGroup);
         }
-        return `<div class="rule-note golden"><div class="rule-note-title">✨ 黃金格</div></div>
-          <div class="field-group"><div class="field-label">抽到的牌種</div>
+        return `<div class="rule-note golden"><div class="rule-note-title">✨ 經過黃金格得到牌</div></div>
+          <div class="field-group"><div class="field-label">得到的牌種</div>
             ${typeRow('goldenCardType')}
           </div>${cardSel}`;
       }
@@ -1720,13 +1751,16 @@ function renderRoll(r, idx, phaseRounds) {
     </div>
     <div class="roll-body" ${isCollapsed?'style="display:none"':''}>
       <div class="field-group">
-        <div class="field-label">停在哪個格子</div>
-        <div class="ct-btns">
-          ${(r.isExtra ? CELL_TYPES.filter(c=>['destiny','noble','release','golden'].includes(c.key)).sort((a,b)=>['destiny','noble','release','golden'].indexOf(a.key)-['destiny','noble','release','golden'].indexOf(b.key)) : CELL_TYPES).map(c => {
-            const active = r.cellType === c.key ? 'active '+(CELL_CLASS[c.key]||c.key) : '';
-            return `<button class="ct-btn ${active}" onclick="selectCellType(${r.id},'${c.key}')">${CELL_BTN_LABEL[c.key] || c.label}</button>`;
+        <div class="field-label">${r.isExtra ? '觸發了什麼事件' : '停在哪個格子'}</div>
+        <div class="ct-icon-grid">
+          ${(r.isExtra ? EXTRA_EVENT_KEYS.map(k => CELL_TYPES.find(c => c.key === k)).filter(Boolean) : CELL_TYPES.filter(c => c.key !== 'first')).map(c => {
+            const label = r.isExtra ? EXTRA_ICON_LABEL[c.key] : (CELL_ICON_LABEL[c.key] || c.label);
+            return `<button type="button" class="ct-icon-btn ${r.cellType === c.key ? 'active' : ''}" onclick="selectCellType(${r.id},'${c.key}')">
+              <span class="ct-icon-circle">${cellIconHTML(c.key,'ct-icon-img')}</span>
+              <span class="ct-icon-label">${label}</span></button>`;
           }).join('')}
         </div>
+        ${r.isExtra ? '' : `<div class="ct-btns" style="margin-top:10px;"><button class="ct-btn ${r.cellType==='first'?'active first':''}" onclick="selectCellType(${r.id},'first')">第一格</button></div>`}
       </div>
       ${cardField}
       ${(()=>{
@@ -1923,15 +1957,16 @@ function updateHandBar() {
       bar.appendChild(div);
     } else if (it.kind === 'noble') {
       const t = document.createElement('div');
-      t.style.cssText = 'flex-shrink:0;width:34px;height:34px;border-radius:50%;box-sizing:border-box;font-size:14px;' + tokenStyle('noble') + TOKEN_ROUND;
-      t.textContent = '貴';
+      t.className = 'hand-token-icon';
+      t.innerHTML = `<img src="${CELL_ICON.noble}" alt="貴人">`;
       t.title = '貴人卡';
       bar.appendChild(t);
     } else {
       const used = it.used;
       const t = document.createElement('div');
-      t.style.cssText = 'flex-shrink:0;width:34px;height:34px;border-radius:50%;box-sizing:border-box;font-size:14px;' + tokenStyle('release', used) + TOKEN_ROUND + (used ? 'opacity:.5;' : '');
-      t.textContent = '放';
+      t.className = 'hand-token-icon';
+      if (used) t.style.opacity = '.4';
+      t.innerHTML = `<img src="${CELL_ICON.release}" alt="放下">`;
       t.title = used ? '放下卡（已執行）' : '放下卡（未執行）';
       bar.appendChild(t);
     }
@@ -3169,7 +3204,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.15（2027-01-01）';
+var APP_BUILD = 'V1.16（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
