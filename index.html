@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.19">
+<meta name="version" content="V1.20">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -492,7 +492,7 @@ const TOKEN_BG = {
 };
 // 圓形貴人／放下：文字改橫排
 // V1.16：格子圓形圖示（黑色線條），黃金格是滿版土黃色圓形
-const CELL_ICON = { tarot:'icons/cell-tarot.png', 'tarot-minor':'icons/cell-tarot-minor.png', guide:'icons/cell-guide.png', issue:'icons/cell-issue.png', destiny:'icons/cell-destiny.png', noble:'icons/cell-noble.png', release:'icons/cell-release.png' };
+const CELL_ICON = { tarot:'icons/cell-tarot.png', 'tarot-minor':'icons/cell-tarot-minor.png', guide:'icons/cell-guide.png', issue:'icons/cell-issue.png', destiny:'icons/cell-destiny.png', noble:'icons/cell-noble.png', release:'icons/cell-release-inv.png' };
 function cellIconHTML(key, cls) {
   if (key === 'golden') return `<span class="${cls} golden-dot"></span>`;
   if (key === 'first') return `<span class="${cls} first-ring">1</span>`;
@@ -1594,7 +1594,7 @@ function renderRoll(r, idx, phaseRounds) {
           cardSel = dtRow + dtCardSel;
         }
         return `<div class="rule-note noble"><div class="rule-note-title">⭐ 從貴人得到牌</div>
-          <div class="rule-note-body">其他玩家給你一張牌，你得到的是那張牌，不會增加貴人卡</div></div>
+          <div class="rule-note-body">由其他玩家給予一張牌，僅獲得該牌，不增加貴人卡</div></div>
           <div class="field-group"><div class="field-label">幫助你的玩家</div>
             <select onchange="updateRoll(${r.id},'noblePerson',this.value)">
               <option value="">— 選擇玩家 —</option>
@@ -1658,7 +1658,7 @@ function renderRoll(r, idx, phaseRounds) {
 
     if (r.cellType === 'noble') {
       return `<div class="rule-note noble"><div class="rule-note-title">⭐ 貴人格子</div>
-        <div class="rule-note-body">領取貴人卡，擲貴人骰，依指示抽取牌卡給對方</div></div>
+        <div class="rule-note-body">領取貴人卡，擲貴人骰，依指示抽取牌卡給想給的對象</div></div>
         <div class="field-group"><div class="field-label">幫助的玩家</div>
           <select onchange="updateRoll(${r.id},'noblePerson',this.value)">
             <option value="">— 選擇玩家 —</option>
@@ -3245,7 +3245,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.19（2027-01-01）';
+var APP_BUILD = 'V1.20（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
