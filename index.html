@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.23">
+<meta name="version" content="V1.24">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -320,6 +320,7 @@ input[type="file"]{display:none;}
 .suit-name{font-size:11px;color:var(--text-muted);font-weight:500;}
 .suit-btn.active .suit-name{color:var(--gold);}
 .suit-btns.five{gap:8px;}
+.suit-icon.suit-inf{font-size:24px;color:#2C2218;line-height:1;font-family:'Times New Roman',Georgia,serif;}
 .suit-icon.suit-roman{font-family:'Times New Roman',Georgia,serif;font-size:22px;color:var(--ec,#2C2218);line-height:1;}
 .suit-btn.elem{background:var(--eb);border-color:color-mix(in srgb,var(--ec) 22%,transparent);}
 .suit-btn.elem .suit-name{color:var(--ec);}
@@ -619,7 +620,7 @@ function guideElemButtons(id, gg) {
       <span class="suit-icon">${g.icon}</span><span class="suit-name">${g.suit}</span>
     </button>`).join('')}
     ${gg===GUIDE_OTHER ? `<button class="suit-btn active" onclick="selectGuideOther(${id},false)">
-      <span class="suit-icon">📷</span><span class="suit-name">其他</span>
+      <span class="suit-icon suit-inf">♾</span><span class="suit-name">其他</span>
     </button>` : ''}
   </div>`;
 }
@@ -634,7 +635,7 @@ function minorElemButtons(id, tg) {
       <span class="suit-icon suit-roman">${MINOR_ROMAN[gi]}</span><span class="suit-name">${g.suit}</span>
     </button>`).join('')}
     <button class="suit-btn ${tg===GUIDE_OTHER?'active':''}" onclick="selectMinorOther(${id},${tg===GUIDE_OTHER?'false':'true'})">
-      <span class="suit-icon">📷</span><span class="suit-name">其他</span>
+      <span class="suit-icon suit-inf">♾</span><span class="suit-name">其他</span>
     </button>
   </div>`;
 }
@@ -3384,7 +3385,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.23（2027-01-01）';
+var APP_BUILD = 'V1.24（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
