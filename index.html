@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.21">
+<meta name="version" content="V1.22">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -184,6 +184,12 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 
 /* FAB */
 .fab-unused{display:none;}
+.roll-entry.gift-pending{box-shadow:0 0 0 2px #C9A23F;}
+.add-round-row.pending{flex-direction:column;align-items:center;gap:6px;}
+.add-round-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none;}
+.add-round-hint{font-size:12px;color:var(--text-muted);text-align:center;max-width:260px;line-height:1.5;}
+.gift-auto-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:12px;color:var(--text-muted);}
+.gift-notmine{border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:12px;border-radius:14px;padding:4px 10px;cursor:pointer;white-space:nowrap;}
 .type-row{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:5px;}
 .type-chip,.type-row .carry-type{border-radius:12px;padding:4px 2px;min-height:32px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;text-align:center;}
 .type-chip{border-width:1.5px;border-style:solid;}
@@ -449,7 +455,7 @@ function infoTypeOf(r) {
   if (r.fromCarry) return (INFO_CELLS.includes(r.cellType) && r.cardName) ? r.cellType : null;
   if (isExtraNoble(r)) { const t = nobleGiftType(r); return (INFO_CELLS.includes(t) && r.cardName) ? t : null; }
   // 附加命運之輪：自己得到牌，看抽到的牌種
-  if (r.isExtra && r.cellType === 'destiny') { const t = r.destinyCardType; return (INFO_CELLS.includes(t) && r.cardName) ? t : null; }
+  if (r.cellType === 'destiny' && (r.isExtra || r.destinyWinner === 'me')) { const t = r.destinyCardType; return (INFO_CELLS.includes(t) && r.cardName) ? t : null; }
   if (r.cellType === 'golden') return r.goldenCardType || 'golden'; // 黃金格看實際抽到的牌種
   return INFO_CELLS.includes(r.cellType) ? r.cellType : null;
 }
@@ -736,7 +742,7 @@ function saveGuideOtherPhoto(id, input) {
 function guideSlotType(r) {
   if (r.fromCarry) return r.cellType;
   if (isExtraNoble(r)) return nobleGiftType(r);
-  if (r.isExtra && r.cellType === 'destiny') return r.destinyCardType;
+  if (r.cellType === 'destiny' && (r.isExtra || r.destinyWinner === 'me')) return r.destinyCardType;
   if (r.cellType === 'golden') return r.goldenCardType;
   return r.cellType;
 }
@@ -1002,6 +1008,7 @@ function showAddMenu() {
 function addExtraRoll() {
   // 新增附加事件輪次，格子類型限定四種，isExtra 標記
   const player = getPlayer(); if (!player) return;
+  if (pendingGiftOf(player)) { showToast('請先補上別人送來的那一輪牌卡'); return; }
   player.phases[currentPhase].forEach(r => { r.collapsed = true; });
   player.phases[currentPhase].push({
     id: nextId++, cellType:'', cardName:'', orientation:'', tarotGroup:'', guideGroup:'',
@@ -1329,7 +1336,13 @@ function renderPhaseContent() {
     html += `<div class="round-log">${stepRolls.map((r, idx) => renderRoll(r, idx+1, stepRolls)).join('')}</div>`;
   }
   // V1.19：新增一輪的＋按鈕放在紀錄最下方（取代右下角的兩個浮動按鈕）
-  html += `<div class="add-round-row"><button type="button" class="add-round-btn" onclick="addRoll()" aria-label="新增一輪">＋</button></div>`;
+  {
+    const pend = pendingGiftOf(player);
+    html += pend
+      ? `<div class="add-round-row pending"><button type="button" class="add-round-btn" disabled aria-label="新增一輪">＋</button>
+          <div class="add-round-hint">請先補上${PHASES.find(ph => (player.phases[ph]||[]).includes(pend)) !== currentPhase ? PHASE_NAMES[PHASES.find(ph => (player.phases[ph]||[]).includes(pend))] + '關' : ''}「${pend.cellType === 'noble' ? '從貴人得到牌' : '命運之輪得到牌'}」那一輪的牌卡並儲存，才能新增下一輪</div></div>`
+      : `<div class="add-round-row"><button type="button" class="add-round-btn" onclick="addRoll()" aria-label="新增一輪">＋</button></div>`;
+  }
 
   document.getElementById('mainContent').innerHTML = html;
   updateDots();
@@ -1564,7 +1577,7 @@ function renderRoll(r, idx, phaseRounds) {
         {key:'issue',      label:'議題',   bg:'var(--issue-bg)',   c:'var(--issue-c)'},
       ];
       const typeRow = (field, extra=[]) => {
-        const all = [...extra, ...INFO_BTNS];
+        const all = [...INFO_BTNS, ...extra];
         const cur = r[field] || '';
         return `<div class="type-row" style="--n:${all.length>4?3:all.length}">
           ${all.map(t=>`<button onclick="updateRoll(${r.id},'${field}','${cur===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" class="type-chip" style="border:1.5px solid ${cur===t.key?t.c:'var(--border)'};background:${cur===t.key?t.bg:'transparent'};color:${cur===t.key?t.c:'var(--text-muted)'};">${typeLabelHTML(t.label)}</button>`).join('')}
@@ -1599,7 +1612,7 @@ function renderRoll(r, idx, phaseRounds) {
           cardSel = dtRow + dtCardSel;
         }
         return `<div class="rule-note noble"><div class="rule-note-title">⭐ 從貴人得到牌</div>
-          <div class="rule-note-body">由其他玩家給予一張牌，僅獲得該牌，不增加貴人卡</div></div>
+          <div class="rule-note-body">由其他玩家給予一張牌，僅獲得該牌，不增加貴人卡</div>${r.noticeId ? giftNotMineHTML(r) : ''}</div>
           <div class="field-group"><div class="field-label">幫助你的玩家</div>
             <select onchange="updateRoll(${r.id},'noblePerson',this.value)">
               <option value="">— 選擇玩家 —</option>
@@ -1640,7 +1653,7 @@ function renderRoll(r, idx, phaseRounds) {
         if (['issue','tarot','tarot-minor','guide'].includes(cardType)) {
           cardSel = renderInfoCardSel(r.id, cardType, r.cardName, r.orientation, cardType==='tarot-minor'?r.tarotGroup:r.guideGroup);
         }
-        return `<div class="rule-note destiny"><div class="rule-note-title">🎡 命運之輪得到牌</div></div>
+        return `<div class="rule-note destiny"><div class="rule-note-title">🎡 命運之輪得到牌</div>${r.noticeFrom ? `<div class="rule-note-body">由 ${r.noticeFrom} 骰到的命運之輪得到</div>` : ''}${r.noticeId ? giftNotMineHTML(r) : ''}</div>
           <div class="field-group"><div class="field-label">得到的牌種</div>
             ${typeRow('destinyCardType')}
           </div>${cardSel}`;
@@ -1669,7 +1682,8 @@ function renderRoll(r, idx, phaseRounds) {
             <option value="">— 選擇玩家 —</option>
             ${players.filter(p=>p.id!==currentPlayerId).map(p=>`<option value="${p.name||'玩家'+(p.id+1)}" ${r.noblePerson===(p.name||'玩家'+(p.id+1))?'selected':''}>${p.name||'玩家'+(p.id+1)}</option>`).join('')}
           </select>
-        </div>`;
+        </div>
+        <div class="other-photo-note">${r.noticeSent ? '已在對方的紀錄新增「從貴人得到牌」，請對方補上牌卡' : '儲存後會在幫助的玩家紀錄自動新增附加事件「從貴人得到牌」，由對方補上牌卡'}</div>`;
     }
 
     if (r.cellType === 'release') {
@@ -1678,8 +1692,37 @@ function renderRoll(r, idx, phaseRounds) {
     }
 
     if (r.cellType === 'destiny') {
+      // V1.22：自己骰到命運之輪，先問誰拿到牌；自己拿到就直接選牌、算進手牌
+      const win = r.destinyWinner || '';
+      const dt = r.destinyCardType || '';
+      const W = (k, label) => `<button type="button" class="type-chip" onclick="setDestinyWinner(${r.id},'${win===k?'':k}')" style="border:1.5px solid ${win===k?'var(--destiny-c)':'var(--border)'};background:${win===k?'var(--destiny-bg)':'transparent'};color:${win===k?'var(--destiny-c)':'var(--text-muted)'};"><span class="tc-main">${label}</span></button>`;
+      let more = '';
+      if (win === 'me') {
+        const INFO_B = [
+          {key:'tarot',label:'探索（塔羅大牌）',bg:'var(--tarot-bg)',c:'var(--tarot-c)'},
+          {key:'tarot-minor',label:'真相（塔羅牌）',bg:'var(--tarot-bg)',c:'var(--tarot-c)'},
+          {key:'guide',label:'指引',bg:'var(--guide-bg)',c:'var(--guide-c)'},
+          {key:'issue',label:'議題',bg:'var(--issue-bg)',c:'var(--issue-c)'},
+        ];
+        more = `<div class="field-group"><div class="field-label">得到的牌種</div>
+          <div class="type-row" style="--n:4">
+            ${INFO_B.map(t=>`<button type="button" class="type-chip" onclick="updateRoll(${r.id},'destinyCardType','${dt===t.key?'':t.key}');updateRoll(${r.id},'cardName','');updateRoll(${r.id},'tarotGroup','');updateRoll(${r.id},'guideGroup','');renderPhaseContent()" style="border:1.5px solid ${dt===t.key?t.c:'var(--border)'};background:${dt===t.key?t.bg:'transparent'};color:${dt===t.key?t.c:'var(--text-muted)'};">${typeLabelHTML(t.label)}</button>`).join('')}
+          </div></div>
+          ${['issue','tarot','tarot-minor','guide'].includes(dt) ? renderInfoCardSel(r.id, dt, r.cardName, r.orientation, dt==='tarot-minor'?r.tarotGroup:r.guideGroup) : ''}`;
+      } else if (win === 'other') {
+        const others = players.filter(p => p.id !== currentPlayerId);
+        more = `<div class="field-group"><div class="field-label">拿到牌的玩家</div>
+            <select onchange="updateRoll(${r.id},'destinyTo',this.value);renderPhaseContent()">
+              <option value="">— 選擇玩家 —</option>
+              ${others.map(p=>`<option value="${p.id}" ${String(r.destinyTo)===String(p.id)?'selected':''}>${p.name||'玩家'+(p.id+1)}</option>`).join('')}
+            </select></div>
+          <div class="other-photo-note">${r.destinyNoticeSent ? '已在對方的紀錄新增「命運之輪得到牌」，請對方補上牌卡' : '這一輪不算進手牌；儲存後會在對方的紀錄自動新增附加事件「命運之輪得到牌」，由對方補上牌卡'}</div>`;
+      }
       return `<div class="rule-note destiny"><div class="rule-note-title">🎡 命運之輪</div>
-        <div class="rule-note-body">憑直覺抽一張訊息卡 → 所有人輪流擲骰 → 最大者得牌</div></div>`;
+        <div class="rule-note-body">憑直覺抽一張訊息卡 → 所有人輪流擲骰 → 最大者得牌</div></div>
+        <div class="field-group"><div class="field-label">誰拿到這張牌？</div>
+          <div class="type-row" style="--n:2">${W('me','我')}${W('other','其他人')}</div></div>
+        ${more}`;
     }
 
     if (r.cellType === 'golden') {
@@ -1758,7 +1801,7 @@ function renderRoll(r, idx, phaseRounds) {
   // 只有擲骰子的輪次才算回合，附加事件不算
   const roundNo = (phaseRounds || []).slice(0, idx).filter(x => !x.isExtra).length;
 
-  return `<div class="roll-entry ${isCollapsed?'collapsed':''} ${r.isExtra?'extra-roll':''}" id="roll-${r.id}">
+  return `<div class="roll-entry ${isCollapsed?'collapsed':''} ${r.isExtra?'extra-roll':''} ${isGiftPending(r)?'gift-pending':''}" id="roll-${r.id}">
     <div class="roll-header" onclick="toggleRoll(${r.id})">
       <div class="roll-meta">
         <span class="roll-num">${r.isExtra ? '✦ 附加' : '第 '+roundNo+' 輪'}</span>
@@ -1841,7 +1884,7 @@ function confirmEdit(id) {
   const player = getPlayer(); if (!player) return;
   for (const ph of PHASES) {
     const r = player.phases[ph].find(r => r.id === id);
-    if (r) { r.collapsed = true; break; }
+    if (r) { r.collapsed = true; deliverDestinyNotice(r); break; }
   }
   autoSave();
   renderPhaseContent();
@@ -2014,7 +2057,7 @@ function saveRoll(id) {
   let wasCollapsed = false;
   for (const ph of PHASES) {
     const r = player.phases[ph].find(r => r.id === id);
-    if (r) { wasCollapsed = r.collapsed; r.collapsed = true; break; }
+    if (r) { wasCollapsed = r.collapsed; r.collapsed = true; deliverDestinyNotice(r); break; }
   }
   updateHandBar();
   autoSave();
@@ -2114,6 +2157,7 @@ function goNextPhase(next) {
 function addRoll() {
   const player = getPlayer();
   if (!player) return;
+  if (pendingGiftOf(player)) { showToast('請先補上別人送來的那一輪牌卡'); return; }
   // collapse all previous rolls in this phase
   player.phases[currentPhase].forEach(r => { r.collapsed = true; });
   player.phases[currentPhase].push({
@@ -2201,7 +2245,7 @@ function confirmDeleteRoll(id) {
 function deleteRoll(id) {
   const player = getPlayer();
   if (!player) return;
-  player.phases[currentPhase] = player.phases[currentPhase].filter(r => r.id !== id);
+  PHASES.forEach(ph => { player.phases[ph] = player.phases[ph].filter(r => r.id !== id); });
   renderPhaseContent();
   updateDots(); updateHandBar(); autoSave();
 }
@@ -2227,6 +2271,86 @@ function updateRoll(id, field, val) {
 function typeLabelHTML(label) {
   const m = /^(.+?)（(.+)）$/.exec(label || '');
   return m ? `<span class="tc-main">${m[1]}</span><span class="tc-sub">${m[2]}</span>` : `<span class="tc-main">${label}</span>`;
+}
+function setDestinyWinner(id, who) {
+  const r = findRollById(id); if (!r) return;
+  r.destinyWinner = who;
+  if (who !== 'me') { r.destinyCardType = ''; r.cardName = ''; r.orientation = ''; r.tarotGroup = ''; r.guideGroup = ''; }
+  if (who !== 'other' && !r.destinyNoticeSent) r.destinyTo = '';
+  updateDots(); updateHandBar(); renderPhaseContent(); autoSave();
+}
+// V1.22：命運之輪被其他玩家拿到 → 儲存後在對方的紀錄新增附加事件「命運之輪得到牌」
+function activePhaseOf(p) { return PHASES.find(ph => !(p.phaseDone || {})[ph]) || 'spirit'; }
+function addDestinyGift(target, noticeId, fromName, kind) {
+  if (!target) return false;
+  target.handledNotices = target.handledNotices || [];
+  if (target.handledNotices.includes(noticeId)) return false;
+  const ph = activePhaseOf(target);
+  const k = kind === 'noble' ? 'noble' : 'destiny';
+  target.phases[ph].push({
+    id: nextId++, cellType:k, cardName:'', orientation:'', tarotGroup:'', guideGroup:'',
+    note:'', extras:[], collapsed:false, noblePerson: k === 'noble' ? (fromName || '') : '', nobleDice:'', nobleRole:'',
+    releasedCard:'', releaseType:'', destinyWinner:'', destinyCardType:'',
+    isExtra: true, noticeId, noticeFrom: fromName || ''
+  });
+  target.handledNotices.push(noticeId);
+  return true;
+}
+// 命運之輪選了其他人、或貴人格子選了幫助的玩家 → 儲存後在對方的紀錄新增附加事件
+function deliverDestinyNotice(r) {
+  if (!r || r.isExtra || r.noticeSent || r.destinyNoticeSent) return;
+  const me = getPlayer(); if (!me) return;
+  let target = null, kind = '';
+  if (r.cellType === 'destiny' && r.destinyWinner === 'other' && r.destinyTo !== '' && r.destinyTo != null) {
+    target = players.find(p => p.id === Number(r.destinyTo)); kind = 'destiny';
+  } else if (r.cellType === 'noble' && r.noblePerson) {
+    target = players.find(p => p.id !== me.id && (p.name || '玩家' + (p.id + 1)) === r.noblePerson); kind = 'noble';
+  }
+  if (!target) return;
+  const noticeId = kind[0] + (me.id) + '_' + r.id + '_' + Date.now();
+  const fromName = me.name || ('玩家' + (me.id + 1));
+  if (typeof ONLINE !== 'undefined' && ONLINE && ONLINE.mode === 'player') {
+    // 連線版：先記在自己的紀錄，對方手機收到後自動新增
+    me.destinyNotices = me.destinyNotices || [];
+    me.destinyNotices.push({ id: noticeId, to: target.id, fromName, kind });
+  } else {
+    addDestinyGift(target, noticeId, fromName, kind);
+  }
+  r.noticeSent = true;
+  if (kind === 'destiny') r.destinyNoticeSent = true;
+  showToast(`已在 ${target.name || '對方'} 的紀錄新增「${kind === 'noble' ? '從貴人得到牌' : '命運之輪得到牌'}」`);
+}
+// 連線版：收到別的玩家送來的命運之輪或貴人牌
+// V1.22：別人送來的那一輪，選好牌並儲存前算「待補」，待補時不能新增下一輪
+function giftNotMineHTML(r) {
+  return `<div class="gift-auto-row"><span>這一輪由 ${r.noticeFrom || '其他玩家'} 的紀錄自動新增</span>
+    <button type="button" class="gift-notmine" onclick="event.stopPropagation();confirmDeleteRoll(${r.id})">不是我的</button></div>`;
+}
+function isGiftPending(r) {
+  if (!r || !r.noticeId) return false;
+  const filled = !!r.cardName || (r.cellType === 'noble' && r.nobleCardType === 'release');
+  return !filled || !r.collapsed;
+}
+function pendingGiftOf(player) {
+  if (!player) return null;
+  for (const ph of PHASES) { const r = (player.phases[ph] || []).find(isGiftPending); if (r) return r; }
+  return null;
+}
+function processDestinyNotices() {
+  if (typeof ONLINE === 'undefined' || !ONLINE || ONLINE.mode !== 'player') return;
+  const me = players.find(p => p.id === ONLINE.pid); if (!me) return;
+  let added = [];
+  players.forEach(p => {
+    if (p.id === me.id) return;
+    (p.destinyNotices || []).forEach(n => {
+      if (Number(n.to) === me.id && addDestinyGift(me, n.id, n.fromName, n.kind)) added.push(`${n.fromName} 的${n.kind === 'noble' ? '貴人' : '命運之輪'}`);
+    });
+  });
+  if (added.length) {
+    if (currentPlayerId === me.id) renderPhaseContent();
+    updateHandBar();
+    showToast(`從 ${added.join('、')} 得到一張牌，請補上牌卡`);
+  }
 }
 function pickRollCell(id, key) {
   const r = findRollById(id); if (!r) return;
@@ -3255,7 +3379,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.21（2027-01-01）';
+var APP_BUILD = 'V1.22（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
@@ -3452,6 +3576,7 @@ function beginOnlineGame(me) {
       const i = players.findIndex(x => x.id === p.id);
       if (i >= 0) players[i] = p; else players.push(p);
     });
+    processDestinyNotices();
   });
 }
 
