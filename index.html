@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.24">
+<meta name="version" content="V1.25">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -242,6 +242,10 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 /* DRAWER */
 .admin-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);cursor:pointer;font-size:14px;color:var(--text-muted);text-align:left;}
 .admin-code{font-weight:700;letter-spacing:.12em;color:var(--text);font-size:16px;}
+.admin-seat-row{display:flex;align-items:center;gap:8px;}
+.admin-seat-row .admin-row{flex:1;min-width:0;}
+.seat-no{font-size:12px;color:var(--text-muted);white-space:nowrap;width:42px;}
+.seat-move{display:flex;gap:6px;flex-shrink:0;}
 .admin-arrow{margin-left:auto;font-size:18px;opacity:.6;}
 .admin-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;}
 .rules-panel{width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#FAF8F2 0%,#FDFCF9 40%);border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);}
@@ -856,6 +860,12 @@ function getPlayer() { return players.find(p => p.id === currentPlayerId); }
 function getRolls() { const p = getPlayer(); return p ? p.phases[currentPhase] : []; }
 
 // ── SETUP ──
+// V1.25：座位順序（開局前調整玩家順序）
+function movePlayerSeat(i, dir) {
+  const j = i + dir; if (j < 0 || j >= players.length) return;
+  [players[i], players[j]] = [players[j], players[i]];
+  renderSetup();
+}
 function renderSetup() {
   const numPlayers = players.length || 2;
   const today = new Date().toISOString().slice(0,10);
@@ -891,7 +901,11 @@ function renderSetup() {
       <div class="player-setup-hd">
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="player-color-dot" style="background:${p.color||'#B8A898'}"></div>
-          <span class="player-setup-label">玩家 ${i+1}</span>
+          <span class="player-setup-label">第 ${i+1} 位</span>
+        </div>
+        <div class="seat-move">
+          <button class="move-btn" ${i===0?'disabled':''} onclick="movePlayerSeat(${i},-1)" title="往前">↑</button>
+          <button class="move-btn" ${i===players.length-1?'disabled':''} onclick="movePlayerSeat(${i},1)" title="往後">↓</button>
         </div>
       </div>
       <div class="field-group">
@@ -3385,7 +3399,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.24（2027-01-01）';
+var APP_BUILD = 'V1.25（2027-01-02）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
@@ -3733,22 +3747,54 @@ async function openAdminRoom(code) {
     new QRCode(document.getElementById('roomQR'), { text: link, width: 180, height: 180 });
   } catch (e) {}
   _unsubPlayers = ONLINE.db.collection('rooms').doc(code).collection('players').onSnapshot(snap => {
-    const list = snap.docs.map(d => d.data()).sort((a, b) => a.pid - b.pid);
+    const list = seatSort(snap.docs.map(d => d.data()));
+    ONLINE._roomList = list; ONLINE._roomCode = code;
     ONLINE.roomPlayers = list.map(parsePlayerDoc).filter(Boolean);
     if (ONLINE.viewing != null) { refreshAdminView(); return; }
-    const el = document.getElementById('roomPlayers'); if (!el) return;
-    el.innerHTML = list.length ? list.map(d => `
+    renderRoomPlayerList();
+  }, err => {
+    const el = document.getElementById('roomPlayers');
+    if (el) el.innerHTML = `<div class="empty-state">讀取玩家失敗：${err.code || err.message}</div>`;
+  });
+}
+// V1.25：場次的座位順序（存在場次資料 seatOrder）
+function seatSort(list) {
+  const order = (ONLINE && ONLINE.roomData && ONLINE.roomData.seatOrder) || [];
+  const pos = d => { const k = order.indexOf(d.pid); return k < 0 ? 1000 + d.pid : k; };
+  return list.slice().sort((a, b) => pos(a) - pos(b));
+}
+async function moveSeat(pid, dir) {
+  const list = ONLINE._roomList || []; const code = ONLINE._roomCode; if (!code) return;
+  const order = list.map(d => d.pid);
+  const i = order.indexOf(pid), j = i + dir; if (i < 0 || j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  ONLINE.roomData = Object.assign({}, ONLINE.roomData, { seatOrder: order });
+  ONLINE._roomList = seatSort(list);
+  ONLINE.roomPlayers = ONLINE._roomList.map(parsePlayerDoc).filter(Boolean);
+  renderRoomPlayerList();
+  try { await ONLINE.db.collection('rooms').doc(code).set({ seatOrder: order }, { merge: true }); }
+  catch (e) { showToast('順序儲存失敗：' + (e.code || e.message)); }
+}
+function renderRoomPlayerList() {
+  const el = document.getElementById('roomPlayers'); if (!el) return;
+  const list = ONLINE._roomList || [];
+  {
+    el.innerHTML = list.length ? list.map((d, i) => `
+      <div class="admin-seat-row">
+      <span class="seat-no">第 ${i + 1} 位</span>
       <button onclick="adminViewPlayer(${d.pid})" class="admin-row">
         <span class="admin-dot" style="background:${d.color || '#B8A898'}"></span>
         <span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1;">
           <span style="font-weight:600;color:var(--text);">${d.name || '玩家' + (d.pid + 1)}</span>
           <span style="font-size:12px;color:var(--text-muted);text-align:left;">${d.progress || ''}${d.topic ? '　·　' + d.topic : ''}</span>
         </span><span class="admin-arrow">›</span>
-      </button>`).join('') : '<div class="empty-state">等待玩家加入…</div>';
-  }, err => {
-    const el = document.getElementById('roomPlayers');
-    if (el) el.innerHTML = `<div class="empty-state">讀取玩家失敗：${err.code || err.message}</div>`;
-  });
+      </button>
+      <span class="seat-move">
+        <button class="move-btn" ${i===0?'disabled':''} onclick="moveSeat(${d.pid},-1)" title="往前">↑</button>
+        <button class="move-btn" ${i===list.length-1?'disabled':''} onclick="moveSeat(${d.pid},1)" title="往後">↓</button>
+      </span>
+      </div>`).join('') : '<div class="empty-state">等待玩家加入…</div>';
+  }
 }
 
 async function renameRoom(code) {
