@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="V1.17">
+<meta name="version" content="V1.18">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SofaSogood ✦ 答案遊戲紀錄</title>
 <style>
@@ -189,6 +189,7 @@ textarea{resize:none;line-height:1.5;min-height:60px;}
 .ct-icon-circle{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}
 .ct-icon-img{width:56px;height:56px;display:block;}
 .ct-icon-img.first-ring{box-sizing:border-box;border-radius:50%;border:2px solid #1E1A16;display:flex;align-items:center;justify-content:center;font-family:var(--font,serif);font-size:24px;color:#1E1A16;}
+.ct-icon-img.extra-ring{box-sizing:border-box;border-radius:50%;border:2px solid #1E1A16;display:flex;align-items:center;justify-content:center;font-size:24px;color:#1E1A16;}
 .ct-icon-img.golden-dot{width:56px;height:56px;border-radius:50%;background:#C9A23F;}
 .ct-icon-btn.active .ct-icon-circle{background:#EFE9DF;box-shadow:0 0 0 3px var(--surface,#FEFCF0),0 0 0 5px #1E1A16;}
 .ct-icon-label{font-size:11px;line-height:1.35;color:var(--text-muted);text-align:center;}
@@ -1491,7 +1492,7 @@ function renderInfoCardSel(rollId, cardType, curVal, curOrient, curGroup) {
 
 // V1.16：附加事件問「觸發了什麼事件」
 const EXTRA_EVENT_KEYS = ['noble','destiny','release','golden'];
-const CELL_ICON_LABEL = { tarot:'探索<br>（塔羅大牌）', 'tarot-minor':'真相<br>（塔羅牌）' };
+const CELL_ICON_LABEL = { tarot:'探索<br>（塔羅大牌）', 'tarot-minor':'真相<br>（塔羅牌）', golden:'黃金格<br>（第一格）' };
 const EXTRA_ICON_LABEL = { noble:'從貴人<br>得到牌', destiny:'命運之輪<br>得到牌', release:'放下<br>一張牌', golden:'經過黃金格<br>得到牌' };
 const EXTRA_EVENT_LABEL = { noble:'從貴人得到牌', destiny:'命運之輪得到牌', release:'放下一張牌', golden:'經過黃金格得到牌' };
 function renderRoll(r, idx, phaseRounds) {
@@ -1753,16 +1754,27 @@ function renderRoll(r, idx, phaseRounds) {
     </div>
     <div class="roll-body" ${isCollapsed?'style="display:none"':''}>
       <div class="field-group">
-        <div class="field-label">${r.isExtra ? '觸發了什麼事件' : '骰到哪裡'}</div>
+        <div class="field-label">骰到哪裡</div>
         <div class="ct-icon-grid">
-          ${(r.isExtra ? EXTRA_EVENT_KEYS.map(k => CELL_TYPES.find(c => c.key === k)).filter(Boolean) : CELL_TYPES.filter(c => c.key !== 'release' || r.cellType === 'release')).map(c => {
-            const label = r.isExtra ? EXTRA_ICON_LABEL[c.key] : (CELL_ICON_LABEL[c.key] || c.label);
-            return `<button type="button" class="ct-icon-btn ${r.cellType === c.key ? 'active' : ''}" onclick="selectCellType(${r.id},'${c.key}')">
+          ${CELL_TYPES.filter(c => !['release','first'].includes(c.key) || (!r.isExtra && r.cellType === c.key)).map(c => {
+            const on = !r.isExtra && r.cellType === c.key;
+            return `<button type="button" class="ct-icon-btn ${on ? 'active' : ''}" onclick="pickRollCell(${r.id},'${c.key}')">
               <span class="ct-icon-circle">${cellIconHTML(c.key,'ct-icon-img')}</span>
-              <span class="ct-icon-label">${label}</span></button>`;
+              <span class="ct-icon-label">${CELL_ICON_LABEL[c.key] || c.label}</span></button>`;
           }).join('')}
+          <button type="button" class="ct-icon-btn ${r.isExtra ? 'active' : ''}" onclick="pickRollCell(${r.id},'__extra')">
+            <span class="ct-icon-circle"><span class="ct-icon-img extra-ring">✦</span></span>
+            <span class="ct-icon-label">附加事件</span></button>
         </div>
       </div>
+      ${r.isExtra ? `<div class="field-group">
+        <div class="field-label">觸發了什麼事件</div>
+        <div class="ct-icon-grid">
+          ${EXTRA_EVENT_KEYS.map(k => `<button type="button" class="ct-icon-btn ${r.cellType === k ? 'active' : ''}" onclick="selectCellType(${r.id},'${k}')">
+              <span class="ct-icon-circle">${cellIconHTML(k,'ct-icon-img')}</span>
+              <span class="ct-icon-label">${EXTRA_ICON_LABEL[k]}</span></button>`).join('')}
+        </div>
+      </div>` : ''}
       ${cardField}
       ${(()=>{
         const img = getCardImg(r.cardName, r.orientation, infoTypeOf(r));
@@ -2188,6 +2200,17 @@ function updateRoll(id, field, val) {
   }
 }
 
+// V1.18：「骰到哪裡」裡的「附加事件」：這一輪改成附加事件，下面再選觸發了什麼事件
+function pickRollCell(id, key) {
+  const r = findRollById(id); if (!r) return;
+  if (key === '__extra') {
+    if (r.isExtra) return;
+    r.isExtra = true; r.cellType = ''; r.cardName = ''; r.orientation = '';
+    renderPhaseContent(); autoSave(); return;
+  }
+  if (r.isExtra) { r.isExtra = false; r.cellType = ''; r.cardName = ''; r.orientation = ''; }
+  selectCellType(id, key);
+}
 function selectCellType(id, key) {
   const player = getPlayer();
   if (!player) return;
@@ -3205,7 +3228,7 @@ var FIREBASE_CONFIG = {
 };
 var ADMIN_EMAIL = 'sofasogood.soul@gmail.com';
 var FB_VER = '10.12.2';
-var APP_BUILD = 'V1.17（2027-01-01）';
+var APP_BUILD = 'V1.18（2027-01-01）';
 var ONLINE = null;   // { mode:'player'|'admin', room, uid, db, auth, viewing }
 var _fb = null;
 var _lastPushed = '';
